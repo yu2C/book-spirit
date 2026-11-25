@@ -36,9 +36,65 @@ def test_score_case_hit_at_k():
 
 
 def test_load_test_cases():
-    cases = load_test_cases()
-    assert len(cases) == 12
+    cases = load_test_cases(split="all")
+    assert len(cases) >= 50
     assert all(c.get("expected_answer") for c in cases)
+    ids = [c["id"] for c in cases]
+    assert len(ids) == len(set(ids))
+
+
+def test_load_test_cases_split():
+    dev = load_test_cases(split="dev")
+    held = load_test_cases(split="heldout")
+    assert dev and held
+    assert {c["id"] for c in dev}.isdisjoint({c["id"] for c in held})
+    assert len(dev) + len(held) == len(load_test_cases(split="all"))
+    assert load_test_cases() == load_test_cases(split="all")
+
+
+def test_chunk_matches_across_line_breaks():
+    assert chunk_matches_phrases("杠杆是判断力的\n倍增器", ["杠杆是判断力的倍增器"])
+
+
+def test_score_case_groups_need_every_group():
+    case = {
+        "id": "m1",
+        "must_contain_groups": [["财富创造"], ["正和游戏才能"]],
+    }
+    one = [{"text": "财富创造是正和游戏", "score": 0.9}, {"text": "无关", "score": 0.5}]
+    row = score_case(case, one, top_k=2)
+    assert row["hit_at_k"] is True
+    assert row["group_recall"] == 0.5
+    assert row["full_support"] is False
+    assert row["pass"] is False
+
+    both = one + [{"text": "正和游戏才能造就积极向上的人", "score": 0.4}]
+    row = score_case(case, both, top_k=3)
+    assert row["full_support"] is True
+    assert row["pass"] is True
+
+
+def test_summarize_by_category():
+    s = summarize_golden(
+        [
+            {
+                "pass": True,
+                "precision_at_k": 1.0,
+                "mrr": 1.0,
+                "category": "比較",
+                "group_recall": 1.0,
+            },
+            {
+                "pass": False,
+                "precision_at_k": 0.0,
+                "mrr": 0.0,
+                "category": "比較",
+                "group_recall": 0.5,
+            },
+        ]
+    )
+    assert s["by_category"]["比較"] == {"total": 2, "passed": 1, "pass_rate": 0.5}
+    assert s["avg_group_recall"] == 0.75
 
 
 def test_summarize_golden():
@@ -63,6 +119,7 @@ def test_summarize_golden():
     assert s["refusal_rate"] == 1.0
     assert s["answer_total"] == 0
     assert s["hallucination_rate"] == 0.0
+
 
 def test_score_case_refusal_expected():
     case = {
