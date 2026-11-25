@@ -34,7 +34,11 @@ def answer_refused(answer: str) -> bool:
 TEST_CASES_FILE = Path(__file__).resolve().parent / "test_cases.json"
 
 
-def load_test_cases(path: Path | None = None) -> List[Dict[str, Any]]:
+def load_test_cases(path: Path | None = None, split: str | None = None) -> List[Dict[str, Any]]:
+    """Load golden cases. split: "dev" / "heldout" / None or "all" (no filter).
+
+    Cases without a split field count as "dev".
+    """
     p = path or TEST_CASES_FILE
     if not p.is_file():
         raise FileNotFoundError(f"找不到金標題庫: {p}")
@@ -42,13 +46,21 @@ def load_test_cases(path: Path | None = None) -> List[Dict[str, Any]]:
     cases = data.get("cases") or []
     if not cases:
         raise ValueError(f"金標題庫為空: {p}")
+    if split and split != "all":
+        cases = [c for c in cases if (c.get("split") or "dev") == split]
     return cases
+
+
+def _squash(text: str) -> str:
+    """Drop all whitespace so PDF line breaks inside a sentence do not break matching."""
+    return "".join(text.split())
 
 
 def chunk_matches_phrases(text: str, phrases: List[str]) -> bool:
     if not phrases:
         return False
-    return any(p in text for p in phrases)
+    flat = _squash(text)
+    return any(_squash(p) in flat for p in phrases if p)
 
 
 def score_case(
@@ -60,12 +72,16 @@ def score_case(
 ) -> Dict[str, Any]:
     """
     自動評分規則（檢索 only）：
-    - hit@k：top-k 中至少一塊含 must_contain_any 任一片段 → pass
+    - hit@k：top-k 中至少一塊含 must_contain_any 任一片段
+    - must_contain_groups（多跳/比較/列舉）：每組至少一個片段出現在 top-k → full_support
+      有 groups 時 pass = full_support；group_recall = 命中組數 / 組數
+    - 沒有 groups 時 pass = hit@k
     - precision@k：top-k 中有幾塊命中 / k
     - chapter_ok：任一命中的塊 chapter 含 expected_chapter（若有標）
     - answer_score：answer 與 expected_answer 的字串相似度（heuristic baseline）
     """
-    phrases = case.get("must_contain_any") or []
+    groups: List[List[str]] = [g for g in (case.get("must_contain_groups") or []) if g]
+    phrases = case.get("must_contain_any") or [p for g in groups for p in g]
     expected_chapter = (case.get("expected_chapter") or "").strip()
     hits = results[:top_k]
 
@@ -87,6 +103,11 @@ def score_case(
         )
 
     hit_at_k = relevant_in_top > 0
+    group_hits = [
+        any(chunk_matches_phrases(doc.get("text") or "", g) for doc in hits) for g in groups
+    ]
+    group_recall = (sum(group_hits) / len(group_hits)) if group_hits else None
+    full_support = all(group_hits) if group_hits else None
     precision_at_k = relevant_in_top / top_k if top_k else 0.0
     mrr = reciprocal_rank(per_rank)
     expect_refusal = bool(case.get("expect_refusal"))
@@ -119,7 +140,11 @@ def score_case(
         "question": case.get("question"),
         "book_id": case.get("book_id"),
         "category": case.get("category"),
+        "split": case.get("split") or "dev",
         "hit_at_k": hit_at_k,
+        "group_hits": group_hits,
+        "group_recall": group_recall,
+        "full_support": full_support,
         "precision_at_k": precision_at_k,
         "mrr": mrr,
         "relevant_in_top": relevant_in_top,
@@ -131,7 +156,11 @@ def score_case(
         "answer_refused": actual_refused,
         "answer_score": answer_score,
         "answer_pass": answer_pass,
-        "pass": (not hit_at_k) if expect_refusal else hit_at_k,
+        "pass": (
+            (not hit_at_k)
+            if expect_refusal
+            else (full_support if full_support is not None else hit_at_k)
+        ),
     }
 
 
@@ -150,6 +179,9 @@ def summarize_golden(results: List[Dict[str, Any]]) -> Dict[str, Any]:
             "answer_passed": 0,
             "answer_pass_rate": 0.0,
             "hallucination_rate": 0.0,
+            "multi_total": 0,
+            "avg_group_recall": 0.0,
+            "by_category": {},
         }
 
     passed = sum(1 for r in results if r.get("pass"))
@@ -162,9 +194,24 @@ def summarize_golden(results: List[Dict[str, Any]]) -> Dict[str, Any]:
     answer_pass_rate = (answer_passed / answer_total) if answer_total else 0.0
     hallucination_rate = (1 - answer_pass_rate) if answer_total else 0.0
 
+    multi_rows = [r for r in results if r.get("group_recall") is not None]
+    by_category: Dict[str, Dict[str, Any]] = {}
+    for r in results:
+        cat = r.get("category") or "(未分類)"
+        slot = by_category.setdefault(cat, {"total": 0, "passed": 0})
+        slot["total"] += 1
+        slot["passed"] += 1 if r.get("pass") else 0
+    for slot in by_category.values():
+        slot["pass_rate"] = slot["passed"] / slot["total"]
+
     return {
         "total": n,
         "passed": passed,
+        "multi_total": len(multi_rows),
+        "avg_group_recall": (
+            sum(r["group_recall"] for r in multi_rows) / len(multi_rows) if multi_rows else 0.0
+        ),
+        "by_category": by_category,
         "pass_rate": passed / n,
         "avg_precision_at_k": sum(r["precision_at_k"] for r in results) / n,
         "avg_mrr": sum(r.get("mrr", 0.0) for r in results) / n,

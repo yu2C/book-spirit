@@ -125,6 +125,14 @@ uv run python scripts/eval.py --golden                  # 金標 eval/test_cases
 uv run python scripts/eval.py --golden --judge-answers  # 連 answer 一起跑（需 Ollama）
 ```
 
+金標 51 題（dev 39 / heldout 12），含單點事實、同義改寫、繁體提問、跨章節多段、比較、列舉、拒答。
+多段題用 `must_contain_groups`：每組都要出現在 top-k 才算 pass。heldout 平時不跑、不拿來調參。
+
+```bash
+uv run python scripts/eval.py --golden --compare --no-fallback --top-k 5   # 三種策略並排（dev）
+uv run python scripts/eval.py --golden --split heldout --top-k 5           # 定版時才跑
+```
+
 預設只評**檢索**；加 `--judge-answers` 會再跑 `/ask` 生成，輸出 answer baseline 與 hallucination baseline（目前是 heuristic，不是最終真值裁判）。
 
 一鍵入庫 + 預覽：`bash etl/run_pipeline.sh`

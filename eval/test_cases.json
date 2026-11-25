@@ -1,6 +1,6 @@
 {
-  "version": 1,
-  "description": "《納瓦爾寶典》檢索金標。must_contain_any 供 eval.py --golden 自動評分；expected_answer 供人工 review。",
+  "version": 2,
+  "description": "《納瓦爾寶典》檢索金標。must_contain_any：top-k 任一塊含任一片段即 hit；must_contain_groups（多跳/比較/列舉）：每組都要在 top-k 出現才算 pass。split=heldout 的題目平時不要看、不要拿來調參，只在定版時跑一次。expected_answer 供人工 review。",
   "cases": [
     {
       "id": "naval-specialization",
@@ -14,7 +14,8 @@
         "专长往往具有高度的技术性或创造性，不能被外包或自动化"
       ],
       "expected_chapter": "第一章　积累财富",
-      "notes": "核心定義句在「积累专长」小節"
+      "notes": "核心定義句在「积累专长」小節",
+      "split": "dev"
     },
     {
       "id": "naval-wealth-vs-money",
@@ -28,7 +29,8 @@
         "金钱是我们转换时间和财富的方式"
       ],
       "expected_chapter": "第一章　积累财富",
-      "notes": "財富 vs 金錢 vs 地位三詞對照"
+      "notes": "財富 vs 金錢 vs 地位三詞對照",
+      "split": "dev"
     },
     {
       "id": "naval-luck-without",
@@ -42,7 +44,8 @@
         "资产（公司、股票、实业）或被动收入（代码或媒体）"
       ],
       "expected_chapter": "第一章　积累财富",
-      "notes": "「如何不靠运气致富」推特系列；勿與「如何获得运气」小節混淆"
+      "notes": "「如何不靠运气致富」推特系列；勿與「如何获得运气」小節混淆",
+      "split": "dev"
     },
     {
       "id": "naval-find-specialty",
@@ -56,7 +59,8 @@
         "追求真正的兴趣和热爱，而不是盲目追逐热点"
       ],
       "expected_chapter": "第一章　积累财富",
-      "notes": "「找到天赋所在，积累专长」"
+      "notes": "「找到天赋所在，积累专长」",
+      "split": "dev"
     },
     {
       "id": "naval-leverage-types",
@@ -71,7 +75,8 @@
         "劳动力和复制边际成本为零的产品"
       ],
       "expected_chapter": "第一章　积累财富",
-      "notes": "「找到杠杆」小節"
+      "notes": "「找到杠杆」小節",
+      "split": "dev"
     },
     {
       "id": "naval-judgment-vs-effort",
@@ -85,7 +90,8 @@
         "用判断力赚钱"
       ],
       "expected_chapter": "第二章　增强判断力",
-      "notes": "財富章亦提判斷力；答案多在第二章"
+      "notes": "財富章亦提判斷力；答案多在第二章",
+      "split": "dev"
     },
     {
       "id": "naval-how-to-get-luck",
@@ -100,7 +106,8 @@
         "第四种运气是最奇妙、最难得的一种"
       ],
       "expected_chapter": "第一章　积累财富",
-      "notes": "「如何获得运气」小節（與「不靠运气致富」不同題）"
+      "notes": "「如何获得运气」小節（與「不靠运气致富」不同題）",
+      "split": "dev"
     },
     {
       "id": "naval-meditation-happiness",
@@ -114,7 +121,8 @@
         "真正的幸福只是内心平和的副产品"
       ],
       "expected_chapter": "第四章　自我救赎",
-      "notes": "冥想訪談 + 自我救贖章標題"
+      "notes": "冥想訪談 + 自我救贖章標題",
+      "split": "dev"
     },
     {
       "id": "naval-daily-habits",
@@ -132,7 +140,8 @@
         "可以通过养成好习惯来获取"
       ],
       "expected_chapter": "第四章　自我救赎",
-      "notes": "「幸福习惯」+ 冥想訪談（冷水澡）；手機習慣見幸福篇訪談"
+      "notes": "「幸福习惯」+ 冥想訪談（冷水澡）；手機習慣見幸福篇訪談",
+      "split": "dev"
     },
     {
       "id": "naval-reading",
@@ -146,7 +155,8 @@
         "不要把自己读书的数量当作炫耀"
       ],
       "expected_chapter": "第二章　增强判断力",
-      "notes": "「学会热爱阅读」小節"
+      "notes": "「学会热爱阅读」小節",
+      "split": "dev"
     },
     {
       "id": "naval-refusal-weather",
@@ -156,7 +166,8 @@
       "expected_answer": "应拒答，因为问题与书内容无关。",
       "must_contain_any": [],
       "expect_refusal": true,
-      "notes": "书内无实时天气信息，系统应因检索不到相关内容而拒答"
+      "notes": "书内无实时天气信息，系统应因检索不到相关内容而拒答",
+      "split": "dev"
     },
     {
       "id": "naval-refusal-stock-price",
@@ -166,7 +177,579 @@
       "expected_answer": "应拒答，因为问题与书内容无关且需要外部实时数据。",
       "must_contain_any": [],
       "expect_refusal": true,
-      "notes": "书内无实时市场数据，系统应拒答"
+      "notes": "书内无实时市场数据，系统应拒答",
+      "split": "dev"
+    },
+    {
+      "id": "naval-what-is-wealth",
+      "category": "單點事實",
+      "split": "dev",
+      "question": "财富是什么？",
+      "book_id": "naval-almanac",
+      "expected_answer": "財富是你睡覺時也能幫你賺錢的資產。",
+      "must_contain_any": [
+        "财富就是在你睡觉时也可以帮你赚钱的资产"
+      ]
+    },
+    {
+      "id": "naval-status",
+      "category": "單點事實",
+      "split": "dev",
+      "question": "纳瓦尔怎么定义地位？",
+      "book_id": "naval-almanac",
+      "expected_answer": "地位是你在社會等級體系中的位置。",
+      "must_contain_any": [
+        "地位是你在社会等级体系中所处的位置"
+      ]
+    },
+    {
+      "id": "naval-renting-time",
+      "category": "單點事實",
+      "split": "dev",
+      "question": "靠出租时间能致富吗？",
+      "book_id": "naval-almanac",
+      "expected_answer": "不能；出租時間無法致富，必須擁有股權。",
+      "must_contain_any": [
+        "依靠出租时间是不可能致富的",
+        "你必须拥有股权"
+      ]
+    },
+    {
+      "id": "naval-permissionless",
+      "category": "單點事實",
+      "split": "heldout",
+      "question": "哪些杠杆不需要别人许可就能使用？",
+      "book_id": "naval-almanac",
+      "expected_answer": "程式碼和媒體是無需許可的槓桿。",
+      "must_contain_any": [
+        "代码和媒体是不需要许可就能使用的杠杆"
+      ]
+    },
+    {
+      "id": "naval-labor-leverage",
+      "category": "單點事實",
+      "split": "dev",
+      "question": "什么是劳动力杠杆？",
+      "book_id": "naval-almanac",
+      "expected_answer": "讓別人為你工作。",
+      "must_contain_any": [
+        "劳动力杠杆就是让别人为你工作"
+      ]
+    },
+    {
+      "id": "naval-hourly-rate",
+      "category": "單點事實",
+      "split": "dev",
+      "question": "纳瓦尔建议怎么给自己的时间定价？",
+      "book_id": "naval-almanac",
+      "expected_answer": "設定一個大膽的個人時薪並嚴格執行。",
+      "must_contain_any": [
+        "设定一个大胆的个人时薪",
+        "用时薪计算时间价值"
+      ]
+    },
+    {
+      "id": "naval-mental-models",
+      "category": "單點事實",
+      "split": "heldout",
+      "question": "纳瓦尔认为最好的心智模型来自哪里？",
+      "book_id": "naval-almanac",
+      "expected_answer": "來自演化論、博弈論和查理·芒格。",
+      "must_contain_any": [
+        "最好的心智模型来自进化论"
+      ]
+    },
+    {
+      "id": "naval-business-math",
+      "category": "單點事實",
+      "split": "dev",
+      "question": "创业需要学哪些数学？",
+      "book_id": "naval-almanac",
+      "expected_answer": "不需要微積分，需要算術、機率與統計。",
+      "must_contain_any": [
+        "需要学习算法、概率学和统计学",
+        "基本的算术能力比微积分更重要"
+      ]
+    },
+    {
+      "id": "naval-black-swan",
+      "category": "單點事實",
+      "split": "dev",
+      "question": "什么是黑天鹅事件？",
+      "book_id": "naval-almanac",
+      "expected_answer": "極端機率的尾部事件。",
+      "must_contain_any": [
+        "黑天鹅事件是极端概率"
+      ]
+    },
+    {
+      "id": "naval-diet",
+      "category": "單點事實",
+      "split": "heldout",
+      "question": "纳瓦尔认为正确的饮食结构是什么？",
+      "book_id": "naval-almanac",
+      "expected_answer": "接近舊石器時代，以蔬菜為主，少量肉和漿果。",
+      "must_contain_any": [
+        "正确的饮食结构应该更接近旧"
+      ]
+    },
+    {
+      "id": "naval-sales-build",
+      "category": "單點事實",
+      "split": "dev",
+      "question": "纳瓦尔说哪两种技能结合起来势不可当？",
+      "book_id": "naval-almanac",
+      "expected_answer": "銷售與構建。",
+      "must_contain_any": [
+        "学会销售，学会构建"
+      ]
+    },
+    {
+      "id": "naval-best-job",
+      "category": "單點事實",
+      "split": "dev",
+      "question": "纳瓦尔眼中最好的工作是什么？",
+      "book_id": "naval-almanac",
+      "expected_answer": "終身學習者在自由市場中的創造性表達。",
+      "must_contain_any": [
+        "最好的工作是终身学习者在自由市场中的创造性"
+      ]
+    },
+    {
+      "id": "naval-news",
+      "category": "單點事實",
+      "split": "heldout",
+      "question": "纳瓦尔怎么看新闻？",
+      "book_id": "naval-almanac",
+      "expected_answer": "新聞的目的是讓人焦慮和憤怒。",
+      "must_contain_any": [
+        "新闻的目的就是让人感到焦虑和愤怒"
+      ]
+    },
+    {
+      "id": "naval-retire-def",
+      "category": "單點事實",
+      "split": "dev",
+      "question": "纳瓦尔对“退休”的定义是什么？",
+      "book_id": "naval-almanac",
+      "expected_answer": "不再為了想像中的明天犧牲今天。",
+      "must_contain_any": [
+        "退休就是不再为了想象中的明天而牺牲今天"
+      ]
+    },
+    {
+      "id": "para-sleep-income",
+      "category": "同義改寫",
+      "split": "dev",
+      "question": "有没有什么东西能让我躺着也有收入？",
+      "book_id": "naval-almanac",
+      "expected_answer": "財富（資產/股權）能在睡覺時賺錢。",
+      "must_contain_any": [
+        "财富就是在你睡觉时也可以帮你赚钱的资产",
+        "睡觉的时候没有收入"
+      ]
+    },
+    {
+      "id": "para-untrainable",
+      "category": "同義改寫",
+      "split": "heldout",
+      "question": "什么样的本事是别人上课也学不会的？",
+      "book_id": "naval-almanac",
+      "expected_answer": "專長：無法透過培訓獲得的知識。",
+      "must_contain_any": [
+        "专长指的是无法通过培训获得",
+        "无法通过培训获得的知识"
+      ]
+    },
+    {
+      "id": "para-envy",
+      "category": "同義改寫",
+      "split": "dev",
+      "question": "我很羡慕某个人，要怎么想才不会难受？",
+      "book_id": "naval-almanac",
+      "expected_answer": "除非願意百分之百交換人生，否則嫉妒沒有意義。",
+      "must_contain_any": [
+        "如果你不愿意与别人进行百分之百的交换",
+        "如果要交换人生"
+      ]
+    },
+    {
+      "id": "para-stuck-book",
+      "category": "同義改寫",
+      "split": "dev",
+      "question": "一本书读不下去怎么办？",
+      "book_id": "naval-almanac",
+      "expected_answer": "跳讀、略讀，不必讀完。",
+      "must_contain_any": [
+        "卡在某一本书上",
+        "我就跳过这部分内容"
+      ]
+    },
+    {
+      "id": "para-small-problems",
+      "category": "同義改寫",
+      "split": "heldout",
+      "question": "小麻烦值不值得自己花时间处理？",
+      "book_id": "naval-almanac",
+      "expected_answer": "低於時薪的問題就忽略或外包。",
+      "must_contain_any": [
+        "如果解决一个问题节省的成本低于时薪",
+        "如果外包一项任务的成本低于时薪"
+      ]
+    },
+    {
+      "id": "para-happy-trainable",
+      "category": "同義改寫",
+      "split": "dev",
+      "question": "快乐是天生的还是能练出来的？",
+      "book_id": "naval-almanac",
+      "expected_answer": "幸福是可以培養的技能。",
+      "must_contain_any": [
+        "是一种可以培养的技能",
+        "获取幸福是一种技能"
+      ]
+    },
+    {
+      "id": "trad-leverage-judgment",
+      "category": "繁體提問",
+      "split": "dev",
+      "question": "槓桿和判斷力有什麼關係？",
+      "book_id": "naval-almanac",
+      "expected_answer": "槓桿是判斷力的倍增器。",
+      "must_contain_any": [
+        "杠杆是判断力的倍增器"
+      ]
+    },
+    {
+      "id": "trad-desire",
+      "category": "繁體提問",
+      "split": "dev",
+      "question": "慾望對幸福有什麼影響？",
+      "book_id": "naval-almanac",
+      "expected_answer": "慾望是無底洞；慾望越小越順其自然。",
+      "must_contain_any": [
+        "欲望是个无底洞",
+        "欲望越小，顾虑就越少"
+      ]
+    },
+    {
+      "id": "trad-rational-buddhism",
+      "category": "繁體提問",
+      "split": "heldout",
+      "question": "納瓦爾說的理性佛教是什麼？",
+      "book_id": "naval-almanac",
+      "expected_answer": "他對自己生活哲學的稱呼，與傳統佛教的差異。",
+      "must_contain_any": [
+        "理性佛教与传统佛教有何不同",
+        "生活哲学体系称为"
+      ]
+    },
+    {
+      "id": "multi-leverage-judgment",
+      "category": "跨章節",
+      "split": "dev",
+      "question": "为什么杠杆越大判断力越重要？纳瓦尔怎么定义判断力？",
+      "book_id": "naval-almanac",
+      "expected_answer": "槓桿放大判斷；判斷力來自經驗，可透過學基本技能加速。",
+      "must_contain_any": [
+        "杠杆是判断力的倍增器",
+        "用于解决外部问题的智慧其实就是判",
+        "在杠杆时代，一个正确的决策可以帮你赢得一切"
+      ],
+      "must_contain_groups": [
+        [
+          "杠杆是判断力的倍增器"
+        ],
+        [
+          "用于解决外部问题的智慧其实就是判",
+          "在杠杆时代，一个正确的决策可以帮你赢得一切"
+        ]
+      ]
+    },
+    {
+      "id": "multi-compound",
+      "category": "跨章節",
+      "split": "dev",
+      "question": "复利在人际关系和用户增长上分别怎么体现？",
+      "book_id": "naval-almanac",
+      "expected_answer": "財富、關係、知識都來自複利；用戶以複合速率增長。",
+      "must_contain_any": [
+        "生活中所有的回报",
+        "在智力成果领域，复利效应同样适用"
+      ],
+      "must_contain_groups": [
+        [
+          "生活中所有的回报"
+        ],
+        [
+          "在智力成果领域，复利效应同样适用"
+        ]
+      ]
+    },
+    {
+      "id": "multi-zero-sum",
+      "category": "跨章節",
+      "split": "heldout",
+      "question": "为什么纳瓦尔说地位是零和游戏？这和幸福有什么关系？",
+      "book_id": "naval-almanac",
+      "expected_answer": "地位之爭是零和，財富創造是正和；正和遊戲造就積極的人。",
+      "must_contain_any": [
+        "地位游戏是零和游戏",
+        "财富创造是近代才出现的活动",
+        "正和游戏才能造就积极向上的人"
+      ],
+      "must_contain_groups": [
+        [
+          "地位游戏是零和游戏",
+          "财富创造是近代才出现的活动"
+        ],
+        [
+          "正和游戏才能造就积极向上的人"
+        ]
+      ]
+    },
+    {
+      "id": "multi-retire-present",
+      "category": "跨章節",
+      "split": "dev",
+      "question": "纳瓦尔的“退休”和他哲学里的“当下”有什么共通点？",
+      "book_id": "naval-almanac",
+      "expected_answer": "兩者都落在活在當下、專注過程。",
+      "must_contain_any": [
+        "退休就是不再为了想象中的明天而牺牲今天",
+        "除了当下，一切都是不存在的"
+      ],
+      "must_contain_groups": [
+        [
+          "退休就是不再为了想象中的明天而牺牲今天"
+        ],
+        [
+          "除了当下，一切都是不存在的"
+        ]
+      ]
+    },
+    {
+      "id": "multi-desire-peace",
+      "category": "跨章節",
+      "split": "dev",
+      "question": "欲望和内心平和之间是什么关系？",
+      "book_id": "naval-almanac",
+      "expected_answer": "慾望讓人不平和；想要的其實是平和。",
+      "must_contain_any": [
+        "欲望是个无底洞",
+        "欲望越小，顾虑就越少",
+        "被封印的幸福，即平和"
+      ],
+      "must_contain_groups": [
+        [
+          "欲望是个无底洞",
+          "欲望越小，顾虑就越少"
+        ],
+        [
+          "被封印的幸福，即平和"
+        ]
+      ]
+    },
+    {
+      "id": "multi-specialty-play",
+      "category": "多段組合",
+      "split": "heldout",
+      "question": "专长和“像玩耍一样的工作”有什么关系？",
+      "book_id": "naval-almanac",
+      "expected_answer": "累積專長對你像玩耍、對別人很吃力，所以別人無法競爭。",
+      "must_contain_any": [
+        "专长指的是无法通过培训获得",
+        "对你而言就像玩耍"
+      ],
+      "must_contain_groups": [
+        [
+          "专长指的是无法通过培训获得"
+        ],
+        [
+          "对你而言就像玩耍"
+        ]
+      ]
+    },
+    {
+      "id": "multi-health-exercise",
+      "category": "多段組合",
+      "split": "dev",
+      "question": "纳瓦尔生活中的第一要务是什么？他具体怎么做？",
+      "book_id": "naval-almanac",
+      "expected_answer": "身體健康；幾乎每天早上運動。",
+      "must_contain_any": [
+        "我生活中的第一要务是我的身体健康",
+        "几乎每天早上都锻炼"
+      ],
+      "must_contain_groups": [
+        [
+          "我生活中的第一要务是我的身体健康"
+        ],
+        [
+          "几乎每天早上都锻炼"
+        ]
+      ]
+    },
+    {
+      "id": "multi-meditation-accept",
+      "category": "跨章節",
+      "split": "dev",
+      "question": "冥想能帮人接受现实吗？为什么接受现实对判断和改变很重要？",
+      "book_id": "naval-almanac",
+      "expected_answer": "討論冥想與接受；接受現實才能做出有意義的改變。",
+      "must_contain_any": [
+        "练习冥想能帮助你接受现实吗",
+        "有接受现实，你才能做出有意义的改变"
+      ],
+      "must_contain_groups": [
+        [
+          "练习冥想能帮助你接受现实吗"
+        ],
+        [
+          "有接受现实，你才能做出有意义的改变"
+        ]
+      ]
+    },
+    {
+      "id": "cmp-permission",
+      "category": "比較",
+      "split": "dev",
+      "question": "需要许可的杠杆和不需要许可的杠杆有什么不同？",
+      "book_id": "naval-almanac",
+      "expected_answer": "資本、勞動力需許可；程式碼、媒體不需。",
+      "must_contain_any": [
+        "资本和劳动力是需要获得许可才能使用的杠杆",
+        "代码和媒体是不需要许可就能使用的杠杆"
+      ],
+      "must_contain_groups": [
+        [
+          "资本和劳动力是需要获得许可才能使用的杠杆"
+        ],
+        [
+          "代码和媒体是不需要许可就能使用的杠杆"
+        ]
+      ]
+    },
+    {
+      "id": "cmp-luck",
+      "category": "比較",
+      "split": "heldout",
+      "question": "第一种运气和第四种运气差在哪里？",
+      "book_id": "naval-almanac",
+      "expected_answer": "第一種是意外之財；第四種是塑造個性讓運氣找上你。",
+      "must_contain_any": [
+        "第一种运气是不期而遇的运气",
+        "第四种运气是最奇妙"
+      ],
+      "must_contain_groups": [
+        [
+          "第一种运气是不期而遇的运气"
+        ],
+        [
+          "第四种运气是最奇妙"
+        ]
+      ]
+    },
+    {
+      "id": "cmp-wealth-status",
+      "category": "比較",
+      "split": "dev",
+      "question": "追求财富和追求地位有什么不同？",
+      "book_id": "naval-almanac",
+      "expected_answer": "財富是正和、地位是零和。",
+      "must_contain_any": [
+        "地位是你在社会等级体系中所处的位置",
+        "财富创造是近代才出现的活动",
+        "是一个正和游戏"
+      ],
+      "must_contain_groups": [
+        [
+          "地位是你在社会等级体系中所处的位置"
+        ],
+        [
+          "财富创造是近代才出现的活动",
+          "是一个正和游戏"
+        ]
+      ]
+    },
+    {
+      "id": "list-luck-types",
+      "category": "列舉",
+      "split": "dev",
+      "question": "书里讲了哪几种运气？",
+      "book_id": "naval-almanac",
+      "expected_answer": "四種：意外、堅持、敏銳發現、個性吸引。",
+      "must_contain_any": [
+        "第一种运气是不期而遇",
+        "第二种运气源于坚持不懈",
+        "第四种运气是最奇妙"
+      ],
+      "must_contain_groups": [
+        [
+          "第一种运气是不期而遇"
+        ],
+        [
+          "第二种运气源于坚持不懈"
+        ],
+        [
+          "第四种运气是最奇妙"
+        ]
+      ]
+    },
+    {
+      "id": "list-happiness-methods",
+      "category": "列舉",
+      "split": "heldout",
+      "question": "书中提到哪些获得幸福的方法？",
+      "book_id": "naval-almanac",
+      "expected_answer": "把幸福當技能、放下嫉妒、減少慾望、接受等。",
+      "must_contain_any": [
+        "获取幸福是一种技能",
+        "如果你不愿意与别人进行百分之百的交换",
+        "欲望是个无底洞"
+      ],
+      "must_contain_groups": [
+        [
+          "获取幸福是一种技能"
+        ],
+        [
+          "如果你不愿意与别人进行百分之百的交换"
+        ],
+        [
+          "欲望是个无底洞"
+        ]
+      ]
+    },
+    {
+      "id": "list-leverage-forms",
+      "category": "列舉",
+      "split": "dev",
+      "question": "商业杠杆有哪几种来源？",
+      "book_id": "naval-almanac",
+      "expected_answer": "資本、勞動力、零邊際成本產品（程式碼和媒體）。",
+      "must_contain_any": [
+        "商业杠杆来自资本、劳动力和复制边"
+      ]
+    },
+    {
+      "id": "refuse-stock-pick",
+      "category": "拒答近似",
+      "split": "dev",
+      "question": "纳瓦尔推荐买哪支股票？",
+      "book_id": "naval-almanac",
+      "expected_answer": "書中沒有具體股票推薦，應拒答或說明找不到。",
+      "must_contain_any": [],
+      "expect_refusal": true
+    },
+    {
+      "id": "refuse-btc-price",
+      "category": "拒答近似",
+      "split": "heldout",
+      "question": "纳瓦尔预测比特币明年会涨到多少？",
+      "book_id": "naval-almanac",
+      "expected_answer": "書中沒有此預測，應拒答。",
+      "must_contain_any": [],
+      "expect_refusal": true
     }
   ]
 }

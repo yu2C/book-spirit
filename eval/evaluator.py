@@ -5,7 +5,10 @@
   uv run python scripts/eval.py              # 互動評分（預設 6 題）
   uv run python scripts/eval.py --preview    # 只顯示搜尋結果
   uv run python scripts/eval.py --all        # 全部題目
-  uv run python scripts/eval.py --golden     # 金標自動評分（eval/test_cases.json）
+  uv run python scripts/eval.py --golden     # 金標自動評分（eval/test_cases.json，預設只跑 dev）
+  uv run python scripts/eval.py --golden --compare --no-fallback --top-k 5
+                                             # 三種策略並排比較（不走 fallback 梯子）
+  uv run python scripts/eval.py --golden --split heldout   # 定版時才跑
   uv run python scripts/eval.py --demo       # 說明與題目列表
 """
 
@@ -16,7 +19,7 @@ from typing import Dict, List
 
 from core.config import QDRANT_PATH, SearchFilters, resolve_retrieval_settings
 from core.index_catalog import index_meta_path, load_index_meta
-from core.retrieval_service import search_with_fallback
+from core.retrieval_service import search_once, search_with_fallback
 from eval.golden import load_test_cases, score_case, summarize_golden
 
 
@@ -234,6 +237,10 @@ def run_golden_tests(
     top_k: int = 3,
     cases_path: str | None = None,
     judge_answers: bool = False,
+    split: str = "dev",
+    use_fallback: bool = True,
+    report_path: str = "golden_eval_report.json",
+    verbose: bool = True,
 ):
     """用 eval/test_cases.json 自動評檢索（must_contain_any，抗 chunk 重建）。"""
     if not QDRANT_PATH.exists() or not index_meta_path().exists():
@@ -247,15 +254,19 @@ def run_golden_tests(
     from core.pipeline import NativeRAG
 
     path = Path(cases_path) if cases_path else None
-    cases = load_test_cases(path)
+    cases = load_test_cases(path, split=split)
     meta = load_index_meta()
     books = meta.get("books") or {}
     if books:
         summary = ", ".join(f"{bid}({info.get('num_chunks', 0)})" for bid, info in books.items())
         print(f"📖 索引書籍: {summary}")
     print(f"   chunker={CHUNKER_MODE} | 檢索: {mode} | rerank: {'on' if use_rerank else 'off'}")
-    print(f"🏅 金標題數: {len(cases)}（eval/test_cases.json）")
-    print(f"   規則: top-{top_k} 任一块含 must_contain_any → pass")
+    print(f"🏅 金標題數: {len(cases)}（split={split}）")
+    print(
+        f"   規則: top-{top_k} 任一块含 must_contain_any → pass；"
+        "有 must_contain_groups 時每組都要命中"
+    )
+    print(f"   fallback 梯子: {'on' if use_fallback else 'off'}")
     if judge_answers:
         print("   answer judge: on（需 Ollama；以 expected_answer 相似度做輕量基線）")
 
@@ -266,15 +277,17 @@ def run_golden_tests(
     for case in cases:
         book_id = case.get("book_id")
         filters = SearchFilters(book_id=book_id) if book_id else None
-        results = search_with_fallback(
-            rag,
-            case["question"],
+        search_kwargs = dict(
             top_k=top_k,
             filters=filters,
             mode=mode,
             use_rerank=use_rerank,
             scope_book_id=book_id,
-        ).documents
+        )
+        if use_fallback:
+            results = search_with_fallback(rag, case["question"], **search_kwargs).documents
+        else:
+            results = search_once(rag, case["question"], **search_kwargs)
         answer = None
         if judge_answers:
             ask_result = rag.ask(
@@ -288,8 +301,12 @@ def run_golden_tests(
             answer = ask_result.get("answer")
         row = score_case(case, results, top_k=top_k, answer=answer)
         scored.append(row)
+        if not verbose:
+            continue
         mark = "✅" if row["pass"] else "❌"
         print(f"\n{mark} [{case.get('category')}] {case['question']}")
+        if row.get("group_hits"):
+            print(f"   groups: {row['group_hits']}  group_recall={row['group_recall']:.2f}")
         if case.get("expected_answer"):
             print(f"   📎 參考答案: {case['expected_answer']}")
         print(
@@ -318,7 +335,14 @@ def run_golden_tests(
     print(f"   通過: {summary['passed']}/{summary['total']} ({summary['pass_rate'] * 100:.0f}%)")
     print(f"   平均 precision@{top_k}: {summary['avg_precision_at_k']:.2f}")
     print(f"   平均 MRR: {summary['avg_mrr']:.2f}")
-    if summary['refusal_total']:
+    if summary["multi_total"]:
+        print(
+            f"   多段題 group recall: {summary['avg_group_recall']:.2f}"
+            f"（{summary['multi_total']} 題）"
+        )
+    for cat, slot in sorted(summary["by_category"].items()):
+        print(f"   - {cat}: {slot['passed']}/{slot['total']}")
+    if summary["refusal_total"]:
         print(
             f"   拒答通過: {summary['refusal_passed']}/{summary['refusal_total']} "
             f"({summary['refusal_rate'] * 100:.0f}%)"
@@ -341,8 +365,15 @@ def run_golden_tests(
     for w in ingest_warnings:
         print(f"\n{w}")
 
-    report_path = "golden_eval_report.json"
     report_payload = {
+        "config": {
+            "mode": mode,
+            "use_rerank": use_rerank,
+            "top_k": top_k,
+            "split": split,
+            "use_fallback": use_fallback,
+            "chunker": CHUNKER_MODE,
+        },
         "summary": summary,
         "cases": scored,
         "ingest_warnings": ingest_warnings,
@@ -351,6 +382,58 @@ def run_golden_tests(
         json.dump(report_payload, f, ensure_ascii=False, indent=2)
     print(f"💾 報告: {report_path}")
     return summary
+
+
+STRATEGIES = {
+    "vector": ("vector", False),
+    "hybrid": ("hybrid", False),
+    "hybrid_rerank": ("hybrid", True),
+}
+
+
+def run_golden_compare(
+    *,
+    top_k: int,
+    cases_path: str | None,
+    split: str,
+    use_fallback: bool,
+):
+    """Run the golden set once per retrieval strategy and print a side-by-side table."""
+    rows = {}
+    for name, (mode, rerank) in STRATEGIES.items():
+        print(f"\n▶ {name}")
+        rows[name] = run_golden_tests(
+            mode=mode,
+            use_rerank=rerank,
+            top_k=top_k,
+            cases_path=cases_path,
+            split=split,
+            use_fallback=use_fallback,
+            report_path=f"golden_eval_report_{name}.json",
+            verbose=False,
+        )
+
+    cats = sorted({c for r in rows.values() for c in r["by_category"]})
+    names = list(rows)
+    print(f"\n{'=' * 80}")
+    print(f"📊 策略比較（split={split}, top-{top_k}, fallback={'on' if use_fallback else 'off'}）")
+    print("指標".ljust(16) + "".join(n.rjust(16) for n in names))
+    print("pass_rate".ljust(16) + "".join(f"{rows[n]['pass_rate']:.2f}".rjust(16) for n in names))
+    print("MRR".ljust(16) + "".join(f"{rows[n]['avg_mrr']:.2f}".rjust(16) for n in names))
+    print(
+        "group_recall".ljust(16)
+        + "".join(f"{rows[n]['avg_group_recall']:.2f}".rjust(16) for n in names)
+    )
+    for cat in cats:
+        cells = []
+        for n in names:
+            slot = rows[n]["by_category"].get(cat)
+            cells.append((f"{slot['passed']}/{slot['total']}" if slot else "-").rjust(16))
+        print(cat.ljust(10, "　") + "".join(cells))
+    with open("golden_compare_report.json", "w", encoding="utf-8") as f:
+        json.dump(rows, f, ensure_ascii=False, indent=2)
+    print("💾 報告: golden_compare_report.json")
+    return rows
 
 
 def run_search_tests(
@@ -476,6 +559,23 @@ def main():
         default=None,
         help="檢索策略（等同 API retrieval_strategy，覆寫 --mode / --use-rerank）",
     )
+    parser.add_argument(
+        "--split",
+        choices=("dev", "heldout", "all"),
+        default="dev",
+        help="金標子集：dev（預設，日常調參）/ heldout（定版時才跑）/ all",
+    )
+    parser.add_argument("--top-k", type=int, default=3, help="金標評分看前幾塊（預設 3）")
+    parser.add_argument(
+        "--no-fallback",
+        action="store_true",
+        help="金標只跑單次檢索，不走 fallback 梯子（比較策略時建議開）",
+    )
+    parser.add_argument(
+        "--compare",
+        action="store_true",
+        help="金標依序跑 vector / hybrid / hybrid_rerank 並排比較",
+    )
     args = parser.parse_args()
 
     if args.strategy:
@@ -495,12 +595,24 @@ def main():
         run_demo()
         return
 
+    if args.golden and args.compare:
+        run_golden_compare(
+            top_k=args.top_k,
+            cases_path=args.cases,
+            split=args.split,
+            use_fallback=not args.no_fallback,
+        )
+        return
+
     if args.golden:
         run_golden_tests(
             mode=mode,
             use_rerank=use_rerank,
+            top_k=args.top_k,
             cases_path=args.cases,
             judge_answers=args.judge_answers,
+            split=args.split,
+            use_fallback=not args.no_fallback,
         )
         return
 
