@@ -64,6 +64,22 @@ RUN_PLAYWRIGHT=1 RAG_SKIP_INIT=1 uv run pytest tests/e2e/playwright --headed --s
 2. **API 接受空白問題和 `top_k <= 0`**：空字串會一路送進 retriever 和 LLM。`SearchRequest` / `AskRequest` 加上 `strip_whitespace + min_length=1` 與 `1 <= top_k <= 50`。
 3. **可以繞過停用的按鈕重複送出**：`disabled` 只擋滑鼠點按鈕，`form.requestSubmit()` 照樣觸發 submit。handler 開頭加上 `if (submit.disabled) return;`。拿掉這行再跑，後端會被呼叫兩次。
 
+## 金標評分整合
+
+金標題庫（`eval/test_cases.json`，格式與題目由 eval 端維護）同時接到 API、網站與 CI：
+
+| 位置 | 做什麼 |
+|------|--------|
+| `eval/schema.py` + `tests/test_golden_schema.py` | 契約測試：欄位型別、split 只能 dev/heldout、拒答題不能有證據、heldout 佔 15～35%、id 不重複。vault 題（`gold_file_groups`、`quadrant`）也用同一套檢查，象限要跟 familiarity / grounding 一致；書本題可以沒有象限 |
+| `GET /golden/cases` | 列題目，不含答案片段；預設只給 dev，`?split=heldout` 要明確指定 |
+| `POST /golden/score` | 對一題跑檢索，直接呼叫 `eval/golden.py` 的 `score_case`，跟 `scripts/eval.py --golden` 同一套規則；用全文比對，不是 100 字的 `text_preview` |
+| `GET /golden/report` | 讀 `scripts/eval.py --golden` / `--compare` 寫出的 JSON 報告 |
+| `/demo` | 「金標題」選單 → 自動帶入問題並切到評分模式 → 顯示 PASS/FAIL、證據排名、證據組命中數，命中的來源卡片加框；下方顯示報告的各題型通過率與策略比較 |
+
+CI 沒有向量索引和 embedding 模型（也連不到 Hugging Face），所以真正的檢索品質只能在有索引的機器上跑 `scripts/eval.py`；CI 驗的是「評分規則與畫面對各種結果的處理是否正確」，用 mock retriever 造出命中、漏掉、部分命中、拒答四種情況（`tests/test_golden_api.py`、`tests/e2e/playwright/test_golden_pw.py`、`tests/e2e/test_golden.py`）。
+
+heldout 不放進網站選單是刻意的：網站是拿來邊看邊調的，heldout 留到最後驗收才跑，避免不知不覺對著它調參。
+
 ## Selenium 與 Playwright 對照
 
 同一組情境兩邊都寫了一次。以下是寫的時候實際感受到的差別，數字來自 2026-11-30 在 Linux 雲端容器（4 CPU、headless Chromium）的實測。

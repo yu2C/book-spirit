@@ -113,6 +113,8 @@ curl -s -X POST http://127.0.0.1:8000/ask \
 
 `book_id`、`chapter`、`retrieval_strategy` 等見 Swagger。
 
+金標評分：`GET /golden/cases`、`POST /golden/score {"case_id": "..."}`、`GET /golden/report`；`/demo` 的「金標題」選單會用同一組端點。見 [docs/TESTING.md](docs/TESTING.md#金標評分整合)。
+
 `/ask` 回應現在也會帶 `token_usage`（來自 Ollama `prompt_eval_count` / `eval_count`）與 `stage_timings`，方便看成本與瓶頸。
 
 ---

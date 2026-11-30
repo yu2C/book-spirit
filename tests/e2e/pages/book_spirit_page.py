@@ -18,6 +18,10 @@ class BookSpiritPage:
     ANSWER = (By.CSS_SELECTOR, "[data-testid='answer']")
     SOURCES = (By.CSS_SELECTOR, "[data-testid='sources']")
     SOURCE_CARDS = (By.CSS_SELECTOR, "[data-testid='source-card']")
+    GOLDEN_SELECT = (By.CSS_SELECTOR, "[data-testid='golden-select']")
+    VERDICT = (By.CSS_SELECTOR, "[data-testid='golden-verdict']")
+    REPORT_META = (By.CSS_SELECTOR, "[data-testid='golden-report-meta']")
+    REPORT_ROWS = (By.CSS_SELECTOR, "[data-testid='golden-report-table'] tbody tr")
 
     def __init__(self, driver, base_url: str, timeout: float = 8):
         self.driver = driver
@@ -55,6 +59,32 @@ class BookSpiritPage:
 
     def ask(self, question: str, strategy: str = "vector"):
         return self.fill(question, "ask", strategy).submit()
+
+    def score_golden(self, case_id: str):
+        # 選單選項是頁面載入後 fetch 回來才加上的，要先等到選項出現
+        self.wait.until(
+            lambda d: d.find_elements(
+                By.CSS_SELECTOR, f"[data-testid='golden-select'] option[value='{case_id}']"
+            )
+        )
+        Select(self.driver.find_element(*self.GOLDEN_SELECT)).select_by_value(case_id)
+        return self.submit()
+
+    def verdict_text(self) -> str:
+        return self.driver.find_element(*self.VERDICT).text
+
+    def matched_flags(self) -> list[bool]:
+        return [
+            el.get_attribute("data-matched") == "true"
+            for el in self.driver.find_elements(*self.SOURCE_CARDS)
+        ]
+
+    def report_meta_text(self) -> str:
+        self.wait.until(lambda d: d.find_element(*self.REPORT_META).text != "讀取中…")
+        return self.driver.find_element(*self.REPORT_META).text
+
+    def report_rows(self) -> list[str]:
+        return [row.text for row in self.driver.find_elements(*self.REPORT_ROWS)]
 
     def force_resubmit(self):
         """不經過按鈕直接送出表單；用來確認前端自己擋得住重複送出。"""

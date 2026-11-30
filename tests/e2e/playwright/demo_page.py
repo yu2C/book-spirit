@@ -22,6 +22,11 @@ class DemoPage:
         self.answer = page.get_by_test_id("answer")
         self.sources = page.get_by_test_id("sources")
         self.source_cards: Locator = page.get_by_test_id("source-card")
+        self.golden_select = page.get_by_test_id("golden-select")
+        self.verdict = page.get_by_test_id("golden-verdict")
+        self.report = page.get_by_test_id("golden-report")
+        self.report_meta = page.get_by_test_id("golden-report-meta")
+        self.report_rows = page.get_by_test_id("golden-report-table").locator("tbody tr")
 
     def open(self):
         self.page.goto("/demo")
@@ -48,6 +53,12 @@ class DemoPage:
 
     def ask(self, question: str, strategy: str = "vector"):
         return self.fill(question, "ask", strategy).submit()
+
+    def score_golden(self, case_id: str):
+        """選一題金標（會自動帶入問題並切到評分模式）後送出。"""
+        self.golden_select.select_option(case_id)
+        expect(self.mode).to_have_value("golden")
+        return self.submit()
 
     def wait_until_done(self):
         expect(self.status).not_to_have_text(RUNNING)
