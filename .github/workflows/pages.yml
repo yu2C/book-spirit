@@ -1,0 +1,79 @@
+name: Pages (mock demo)
+
+# 把 /demo 頁面 + 瀏覽器內假後端 + 測試報告部署到 GitHub Pages。
+# 第一次使用前：repo Settings → Pages → Build and deployment → Source 選「GitHub Actions」。
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+env:
+  RAG_SKIP_INIT: "1"
+  CHUNKER_MODE: native
+  USE_RERANK: "false"
+  HF_HUB_OFFLINE: "1"
+  TRANSFORMERS_OFFLINE: "1"
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v6
+
+      - name: Install test dependencies
+        run: |
+          uv sync --only-group test --no-default-groups --frozen
+          uv run playwright install --with-deps chromium
+
+      - id: pages
+        uses: actions/configure-pages@v5
+
+      - name: Unit + API report
+        run: >
+          uv run pytest -q -m "not e2e"
+          --html=test-reports/unit-and-api.html --self-contained-html
+
+      - name: Browser E2E report (Playwright, with traces)
+        env:
+          RUN_PLAYWRIGHT: "1"
+        run: >
+          uv run pytest -q tests/e2e/playwright -m e2e
+          --html=test-reports/playwright-e2e.html --self-contained-html
+          --tracing on --output test-reports/traces
+
+      - name: Build site
+        run: >
+          uv run python scripts/build_pages.py --out _site --reports test-reports
+          --base-url "${{ steps.pages.outputs.base_url }}"
+
+      - name: Smoke-test the built site before deploying
+        env:
+          RUN_PLAYWRIGHT: "1"
+          PAGES_SITE_DIR: _site
+        run: uv run pytest -q tests/e2e/playwright/test_pages_site_pw.py
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

@@ -80,6 +80,22 @@ CI 沒有向量索引和 embedding 模型（也連不到 Hugging Face），所�
 
 heldout 不放進網站選單是刻意的：網站是拿來邊看邊調的，heldout 留到最後驗收才跑，避免不知不覺對著它調參。
 
+## GitHub Pages 展示版（mock）
+
+`.github/workflows/pages.yml` 在 main 更新時部署一個靜態展示站：
+
+- 首頁就是 `/demo`，頁面程式一行沒改，前面多載入 `site/mock-api.js`：它把 `window.fetch` 換掉，打到 `/search`、`/ask`、`/golden/*` 的請求改由瀏覽器內的假後端回應。這等於把測試裡的 `MagicMock` backend 搬進瀏覽器。
+- 上方的「情境」選單可以切換正常、找不到證據、500、Ollama 沒開、422、502 HTML、斷線、慢速，親手看到 E2E 測試涵蓋的每一種狀況。情境會寫進網址（`?scenario=proxy502`），方便分享。
+- `reports/` 放同一次建置跑出來的 pytest-html 報告，以及每個 Playwright 測試的 trace，可以在 trace.playwright.dev 逐步回放。
+- 部署前會先對建好的靜態站跑 `tests/e2e/playwright/test_pages_site_pw.py`（掛在 `/book-spirit/` 子路徑，跟 github.io 一樣），沒過就不部署。PR 的 CI 也會跑這一步。
+
+本機預覽：
+
+```bash
+uv run python scripts/build_pages.py --out _site
+python -m http.server -d _site 8080   # 開 http://127.0.0.1:8080/
+```
+
 ## Selenium 與 Playwright 對照
 
 同一組情境兩邊都寫了一次。以下是寫的時候實際感受到的差別，數字來自 2026-11-30 在 Linux 雲端容器（4 CPU、headless Chromium）的實測。

@@ -86,6 +86,15 @@ jobs:
           --output test-artifacts/playwright
           --junitxml=test-artifacts/playwright-junit.xml
 
+      - name: Build and smoke-test the Pages site (mock backend)
+        env:
+          RUN_PLAYWRIGHT: "1"
+          RAG_SKIP_INIT: "1"
+          PAGES_SITE_DIR: _site
+        run: |
+          uv run python scripts/build_pages.py --out _site
+          uv run pytest -q tests/e2e/playwright/test_pages_site_pw.py
+
       - name: Upload traces on failure
         if: failure()
         uses: actions/upload-artifact@v4

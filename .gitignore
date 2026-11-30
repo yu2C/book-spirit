@@ -60,3 +60,5 @@ sample_books/*
 # macOS
 .DS_Store
 test-artifacts/
+_site/
+test-reports/

@@ -29,6 +29,7 @@ test = [
     "psycopg2-binary>=2.9.9",
     "uvicorn>=0.24.0",
     "pytest-playwright>=0.5",
+    "pytest-html>=4.1",
 ]
 langchain = [
     "langchain==0.3.0",
