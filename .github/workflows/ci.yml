@@ -48,4 +48,48 @@ jobs:
           USE_RERANK: "false"
           HF_HUB_OFFLINE: "1"
           TRANSFORMERS_OFFLINE: "1"
-        run: uv run pytest -q tests/e2e -m e2e
+        run: uv run pytest -q tests/e2e -m e2e --ignore=tests/e2e/playwright --junitxml=test-artifacts/e2e-junit.xml
+
+      - name: Upload screenshots on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-failure-artifacts
+          path: test-artifacts/
+          retention-days: 7
+
+  playwright-e2e:
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v6
+
+      - name: Install test dependencies
+        run: uv sync --only-group test --no-default-groups --frozen
+
+      - name: Install Chromium for Playwright
+        run: uv run playwright install --with-deps chromium
+
+      - name: Playwright E2E
+        env:
+          RAG_SKIP_INIT: "1"
+          RUN_PLAYWRIGHT: "1"
+          CHUNKER_MODE: native
+          USE_RERANK: "false"
+          HF_HUB_OFFLINE: "1"
+          TRANSFORMERS_OFFLINE: "1"
+        run: >
+          uv run pytest -q tests/e2e/playwright -m e2e
+          --screenshot only-on-failure --tracing retain-on-failure
+          --output test-artifacts/playwright
+          --junitxml=test-artifacts/playwright-junit.xml
+
+      - name: Upload traces on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-failure-artifacts
+          path: test-artifacts/
+          retention-days: 7
