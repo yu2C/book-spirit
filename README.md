@@ -5,6 +5,7 @@
 Side project：**用一本書練 RAG**——入庫、檢索、帶引用問答、把心得存 SQLite。  
 不是產品；目的是搞懂各層怎麼接。
 
+**線上展示（mock 後端）：** https://yu2c.github.io/book-spirit/ （頁面、情境切換、測試報告；說明見 [docs/TESTING.md](docs/TESTING.md#github-pages-展示版mock)）  
 **給審閱者：** [docs/REVIEW.md](docs/REVIEW.md)（5 分鐘閱讀路徑、重點檔案、驗證指令）
 
 | 文件 | 內容 |
