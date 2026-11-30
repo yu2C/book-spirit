@@ -27,7 +27,8 @@ from core.config import (
     resolve_retrieval_settings,
 )
 from core.pipeline import doc_to_source
-from core.retrieval_service import search_with_fallback
+from core.retrieval_service import search_once, search_with_fallback
+from eval.golden import load_test_cases, score_case
 from memory.store import ReadingMemory
 
 logging.basicConfig(level=logging.INFO)
@@ -36,6 +37,12 @@ logger = logging.getLogger(__name__)
 DEFAULT_BACKEND = os.getenv("RAG_BACKEND", BACKEND_NATIVE)
 SKIP_INIT = os.getenv("RAG_SKIP_INIT") == "1"
 WEB_INDEX = Path(__file__).resolve().parent / "static" / "index.html"
+ROOT_DIR = Path(__file__).resolve().parent.parent
+GOLDEN_CASES_PATH = Path(os.getenv("GOLDEN_CASES_PATH", ROOT_DIR / "eval" / "test_cases.json"))
+GOLDEN_REPORT_PATH = Path(os.getenv("GOLDEN_REPORT_PATH", ROOT_DIR / "golden_eval_report.json"))
+GOLDEN_COMPARE_PATH = Path(
+    os.getenv("GOLDEN_COMPARE_PATH", ROOT_DIR / "golden_compare_report.json")
+)
 MAX_TOP_K = 50
 
 # 入口驗證：空白問題、不合理的 top_k 直接回 422，不送進 retriever / LLM。
@@ -564,6 +571,139 @@ async def search(request: SearchRequest, background_tasks: BackgroundTasks):
             stage="retrieve",
         )
         raise HTTPException(status_code=500, detail=f"搜尋失敗: {exc}") from exc
+
+
+class GoldenScoreRequest(BaseModel):
+    case_id: str
+    top_k: TopK = 3  # 跟 scripts/eval.py --golden 預設一致
+    backend: str = DEFAULT_BACKEND
+    retrieval_mode: str | None = None
+    use_rerank: bool | None = None
+    retrieval_strategy: str | None = None
+    use_fallback: bool = True
+
+
+def _golden_cases(split: str) -> list[dict]:
+    try:
+        return load_test_cases(GOLDEN_CASES_PATH, split=split)
+    except (FileNotFoundError, ValueError) as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
+def _read_json(path: Path) -> dict | None:
+    if not path.is_file():
+        return None
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except json.JSONDecodeError as exc:
+        raise HTTPException(status_code=500, detail=f"報告不是合法 JSON: {path.name}") from exc
+
+
+@app.get("/golden/cases", tags=["金標"])
+async def golden_cases(split: str = "dev"):
+    """列出金標題（不含答案片段）。預設只給 dev；heldout 留給最後驗收，不要拿來調參。"""
+    if split not in ("dev", "heldout", "all"):
+        raise HTTPException(status_code=400, detail="split 只能是 dev / heldout / all")
+    return [
+        {
+            "id": case.get("id"),
+            "category": case.get("category"),
+            "split": case.get("split") or "dev",
+            "question": case.get("question"),
+            "book_id": case.get("book_id"),
+            "expect_refusal": bool(case.get("expect_refusal")),
+            "group_count": len([g for g in case.get("must_contain_groups") or [] if g]),
+            "quadrant": case.get("quadrant"),
+        }
+        for case in _golden_cases(split)
+    ]
+
+
+@app.post("/golden/score", tags=["金標"])
+async def golden_score(request: GoldenScoreRequest):
+    """對一題金標跑檢索，用 eval/golden.py 的 score_case 評分（跟 CLI 同一套規則）。"""
+    case = next((c for c in _golden_cases("all") if c.get("id") == request.case_id), None)
+    if case is None:
+        raise HTTPException(status_code=404, detail=f"找不到金標題: {request.case_id}")
+    backend = get_backend(request.backend)
+    retrieval_mode, use_rerank, retrieval_strategy = resolve_retrieval_from_request(request)
+    book_id = case.get("book_id")
+    filters = SearchFilters(book_id=book_id) if book_id else None
+    start = time.time()
+    try:
+        if request.use_fallback:
+            docs = call_retrieve(
+                backend,
+                case["question"],
+                request.top_k,
+                filters,
+                retrieval_mode,
+                use_rerank,
+                book_id=book_id,
+            )
+        else:
+            docs = search_once(
+                backend,
+                case["question"],
+                top_k=request.top_k,
+                filters=filters,
+                mode=retrieval_mode,
+                use_rerank=use_rerank,
+                scope_book_id=book_id,
+            )
+    except HTTPException:
+        raise
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"搜尋失敗: {exc}") from exc
+    scored = score_case(case, docs, top_k=request.top_k)
+    sources = [doc_to_source(doc) for doc in docs]
+    return {
+        "case": {
+            "id": case.get("id"),
+            "category": case.get("category"),
+            "split": case.get("split") or "dev",
+            "question": case.get("question"),
+            "book_id": book_id,
+        },
+        "result": {
+            key: scored[key]
+            for key in (
+                "pass",
+                "hit_at_k",
+                "group_hits",
+                "group_recall",
+                "full_support",
+                "precision_at_k",
+                "mrr",
+                "expect_refusal",
+                "refusal_correct",
+                "chapter_ok",
+            )
+        },
+        "matched_ranks": [row["rank"] for row in scored["per_rank"] if row["matched"]],
+        "sources": [source.model_dump() for source in sources_to_models(sources)],
+        "retrieval_strategy": retrieval_strategy,
+        "top_k": request.top_k,
+        "use_fallback": request.use_fallback,
+        "time_elapsed": time.time() - start,
+    }
+
+
+@app.get("/golden/report", tags=["金標"])
+async def golden_report():
+    """讀 scripts/eval.py --golden / --compare 寫出的 JSON 報告（在有索引的機器上產生）。"""
+    report = _read_json(GOLDEN_REPORT_PATH)
+    compare = _read_json(GOLDEN_COMPARE_PATH)
+    if report is None and compare is None:
+        raise HTTPException(
+            status_code=404,
+            detail="還沒有報告。請先執行：uv run python scripts/eval.py --golden",
+        )
+    return {
+        "summary": (report or {}).get("summary"),
+        "config": (report or {}).get("config"),
+        "compare": compare,
+    }
 
 
 @app.post("/ask", response_model=AskResponse, tags=["核心"])

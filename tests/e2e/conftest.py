@@ -55,6 +55,56 @@ def live_server(app_module):
     thread.join(timeout=5)
 
 
+GOLDEN_CASES = {
+    "version": 2,
+    "cases": [
+        {
+            "id": "g-single",
+            "category": "單點事實",
+            "split": "dev",
+            "question": "什么是专长？",
+            "book_id": "naval-almanac",
+            "must_contain_any": ["专长指的是无法通过培训获得"],
+        },
+        {
+            "id": "g-multi",
+            "category": "跨章節",
+            "split": "dev",
+            "question": "杠杆和判断力有什么关系？",
+            "book_id": "naval-almanac",
+            "must_contain_any": ["杠杆是判断力的倍增器", "判断力来自经验"],
+            "must_contain_groups": [["杠杆是判断力的倍增器"], ["判断力来自经验"]],
+        },
+        {
+            "id": "g-refuse",
+            "category": "拒答",
+            "split": "dev",
+            "question": "今天台北天气怎么样？",
+            "book_id": "naval-almanac",
+            "must_contain_any": [],
+            "expect_refusal": True,
+        },
+    ],
+}
+
+
+def golden_doc(text: str, chunk_id: int = 1) -> dict:
+    return {"text": text, "score": 0.8, "chapter": "第一章", "page": 1, "chunk_id": chunk_id}
+
+
+@pytest.fixture
+def golden_files(app_module, tmp_path, monkeypatch):
+    """題庫指向測試用的 3 題；報告路徑指向空的 tmp 目錄（測試要報告時自己寫檔）。"""
+    import json
+
+    cases = tmp_path / "cases.json"
+    cases.write_text(json.dumps(GOLDEN_CASES, ensure_ascii=False), encoding="utf-8")
+    monkeypatch.setattr(app_module, "GOLDEN_CASES_PATH", cases)
+    monkeypatch.setattr(app_module, "GOLDEN_REPORT_PATH", tmp_path / "report.json")
+    monkeypatch.setattr(app_module, "GOLDEN_COMPARE_PATH", tmp_path / "compare.json")
+    return tmp_path
+
+
 @pytest.fixture
 def fake_backend(app_module, live_server):
     """每個測試一個乾淨的 mock backend；測試自己改 return_value / side_effect。"""
