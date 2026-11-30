@@ -257,6 +257,31 @@
         submit.textContent = mode.value === "ask" ? "產生回答" : "搜尋證據";
       });
 
+      // FastAPI 的 detail 可能是字串（HTTPException）或陣列（422 驗證錯誤）；
+      // 回應也可能根本不是 JSON（反向代理的 502 HTML 頁）。三種都要變成人看得懂的訊息。
+      async function readError(response) {
+        const raw = await response.text();
+        let detail;
+        try {
+          detail = JSON.parse(raw).detail;
+        } catch {
+          return `HTTP ${response.status}：伺服器回傳非 JSON 內容`;
+        }
+        if (Array.isArray(detail)) {
+          return detail
+            .map((item) => `${(item.loc || []).slice(1).join(".") || "request"}: ${item.msg}`)
+            .join("；");
+        }
+        return detail ? String(detail) : `HTTP ${response.status}`;
+      }
+
+      function showError(message) {
+        status.className = "status error";
+        status.textContent = "執行失敗";
+        answer.textContent = message;
+        sources.replaceChildren();
+      }
+
       function renderSources(items) {
         sources.replaceChildren();
         if (!items.length) {
@@ -289,6 +314,7 @@
 
       form.addEventListener("submit", async (event) => {
         event.preventDefault();
+        if (submit.disabled) return;
         const endpoint = mode.value === "ask" ? "/ask" : "/search";
         const payload = {
           question: document.querySelector("#question").value.trim(),
@@ -298,6 +324,10 @@
           retrieval_strategy: document.querySelector("#strategy").value,
         };
         if (mode.value === "ask") payload.temperature = 0;
+        if (!payload.question) {
+          showError("請輸入問題（只有空白不算）。");
+          return;
+        }
 
         submit.disabled = true;
         status.className = "status";
@@ -310,20 +340,19 @@
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify(payload),
           });
+          if (!response.ok) throw new Error(await readError(response));
           const data = await response.json();
-          if (!response.ok) throw new Error(data.detail || `HTTP ${response.status}`);
+          const items = data.sources || [];
 
           const elapsed = Number(data.stage_timings?.total_seconds ?? data.time_elapsed ?? 0);
-          status.textContent = `${data.sources.length} sources · ${elapsed.toFixed(2)}s`;
+          status.textContent = `${items.length} sources · ${elapsed.toFixed(2)}s`;
           answer.textContent = mode.value === "ask"
             ? data.answer
-            : `找到 ${data.sources.length} 個證據片段；以下結果可直接作為 deterministic regression oracle。`;
-          renderSources(data.sources || []);
+            : `找到 ${items.length} 個證據片段；以下結果可直接作為 deterministic regression oracle。`;
+          renderSources(items);
         } catch (error) {
-          status.className = "status error";
-          status.textContent = "執行失敗";
-          answer.textContent = error.message;
-          sources.replaceChildren();
+          // fetch 本身失敗（伺服器沒開、網路斷）時 error 是 TypeError
+          showError(error instanceof TypeError ? `連不上伺服器：${error.message}` : error.message);
         } finally {
           submit.disabled = false;
         }

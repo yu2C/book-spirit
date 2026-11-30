@@ -7,12 +7,13 @@ import logging
 import os
 import time
 from pathlib import Path
+from typing import Annotated
 
 import uvicorn
 from fastapi import BackgroundTasks, FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, Field, StringConstraints
 
 from api.query_log import QueryLogger
 from core.backends import build_rag_backend
@@ -35,11 +36,16 @@ logger = logging.getLogger(__name__)
 DEFAULT_BACKEND = os.getenv("RAG_BACKEND", BACKEND_NATIVE)
 SKIP_INIT = os.getenv("RAG_SKIP_INIT") == "1"
 WEB_INDEX = Path(__file__).resolve().parent / "static" / "index.html"
+MAX_TOP_K = 50
+
+# 入口驗證：空白問題、不合理的 top_k 直接回 422，不送進 retriever / LLM。
+Question = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
+TopK = Annotated[int, Field(ge=1, le=MAX_TOP_K)]
 
 
 class AskRequest(BaseModel):
-    question: str
-    top_k: int = DEFAULT_TOP_K
+    question: Question
+    top_k: TopK = DEFAULT_TOP_K
     temperature: float = 0.7
     backend: str = DEFAULT_BACKEND
     chapter: str | None = None
@@ -89,8 +95,8 @@ class ProfileResponse(BaseModel):
 
 
 class SearchRequest(BaseModel):
-    question: str
-    top_k: int = DEFAULT_TOP_K
+    question: Question
+    top_k: TopK = DEFAULT_TOP_K
     backend: str = DEFAULT_BACKEND
     chapter: str | None = None
     heading: str | None = None

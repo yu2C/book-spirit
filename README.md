@@ -14,6 +14,7 @@ Side project：**用一本書練 RAG**——入庫、檢索、帶引用問答、
 | [ARCHITECTURE.md](ARCHITECTURE.md) | 模組與資料流 |
 | [docs/LEARNING.md](docs/LEARNING.md) | 學習筆記（名詞、向量庫、取捨） |
 | [QUICKSTART_READING.md](QUICKSTART_READING.md) | `chat.py` 指令 |
+| [docs/TESTING.md](docs/TESTING.md) | 測試分層、E2E 情境、flaky test 怎麼修 |
 | [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) | Docker / CI（可選） |
 | [docs/RELEASE_CHECKS.md](docs/RELEASE_CHECKS.md) | 上線前五項檢查（功能 / 性能 / 質量 / 安全 / 成本） |
 
